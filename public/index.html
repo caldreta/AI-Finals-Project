@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz Reviewer</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Apply the saved theme (light or dark) before the page draws, so it doesn't flash.
+    // If nothing is saved yet, follow the computer's own light/dark setting.
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('quizReviewer.theme'); } catch (e) { /* storage blocked */ }
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <button class="brand" data-goto="home" title="Go to Home">
+        <span class="logo">Q</span>
+        <span>
+          <span class="brand-name">Quiz Reviewer</span>
+          <span class="brand-sub">Turn your lessons into practice quizzes</span>
+        </span>
+      </button>
+      <div class="topbar-actions">
+        <span class="status" id="serverStatus" title="Checking the server...">
+          <span id="serverStatusIcon"><i data-icon="plug-connected"></i></span><span id="serverStatusText">Checking...</span>
+        </span>
+        <button class="theme-toggle" id="themeToggle" title="Switch to dark mode" aria-label="Switch between light and dark mode"></button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="home"><i data-icon="home"></i>Home</button>
+      <button class="tab" data-tab="maker"><span class="step-no">1</span>Make Questions</button>
+      <button class="tab" data-tab="bank"><span class="step-no">2</span>My Questions <span class="badge" id="bankCount">0</span></button>
+      <button class="tab" data-tab="quiz"><span class="step-no">3</span>Take Quiz</button>
+      <button class="tab" data-tab="results"><span class="step-no">4</span>Results</button>
+    </nav>
+  </header>
+
+  <div class="offline-banner hidden" id="offlineBanner">
+    <i data-icon="plug-connected-x"></i>
+    <span><strong>Offline mode:</strong> the server is not connected, so PDF and Word uploads are turned off.
+    You can still paste a lesson and make questions. For the full website, run <code>npm start</code>
+    and open <a href="http://localhost:3000">http://localhost:3000</a>.</span>
+  </div>
+
+  <main>
+    <!-- ======================= HOME ======================= -->
+    <section class="panel active" id="tab-home">
+      <div class="hero">
+        <span class="hero-blob one"></span><span class="hero-blob two"></span><span class="hero-blob three"></span>
+        <span class="hero-badge"><i data-icon="sparkles"></i>No AI key needed. Works offline.</span>
+        <h1>Turn your lesson into a practice quiz</h1>
+        <p>Upload or paste your notes. The system finds the key terms, blurs them out, and makes quiz questions for you.</p>
+        <div class="row center">
+          <button class="btn primary lg" data-goto="maker"><i data-icon="sparkles"></i>Start: Make questions from a lesson</button>
+          <button class="btn ghost lg" data-goto="quiz"><i data-icon="player-play"></i>Take a quiz now</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-icon"><i data-icon="books" class="lg"></i></span>
+          <span><span class="stat-num" id="statQuestions">0</span><span class="stat-label" id="statQuestionsLabel">questions in My Questions</span></span>
+        </div>
+        <div class="stat">
+          <span class="stat-icon"><i data-icon="chart-bar" class="lg"></i></span>
+          <span><span class="stat-num" id="statLastScore">&ndash;</span><span class="stat-label">last quiz score</span></span>
+        </div>
+        <div class="stat">
+          <span class="stat-icon"><i data-icon="trophy" class="lg"></i></span>
+          <span><span class="stat-num" id="statBestScore">&ndash;</span><span class="stat-label">best score</span></span>
+        </div>
+      </div>
+
+      <h2 class="section-title">How it works</h2>
+      <div class="steps">
+        <button class="step-card" data-goto="maker">
+          <span class="step-top"><span class="step-circle"><i data-icon="sparkles" class="lg"></i></span><span class="step-num">STEP 1</span></span>
+          <strong>Make Questions</strong>
+          <span class="step-desc">Upload a PDF, Word, or text file, or paste your notes. Key terms are blurred to make questions.</span>
+          <span class="step-go">Open <i data-icon="arrow-right"></i></span>
+        </button>
+        <button class="step-card" data-goto="bank">
+          <span class="step-top"><span class="step-circle"><i data-icon="books" class="lg"></i></span><span class="step-num">STEP 2</span></span>
+          <strong>My Questions</strong>
+          <span class="step-desc">See all your saved questions. Edit them, delete them, or add your own.</span>
+          <span class="step-go">Open <i data-icon="arrow-right"></i></span>
+        </button>
+        <button class="step-card" data-goto="quiz">
+          <span class="step-top"><span class="step-circle"><i data-icon="clock" class="lg"></i></span><span class="step-num">STEP 3</span></span>
+          <strong>Take Quiz</strong>
+          <span class="step-desc">Answer the questions page by page before the timer runs out.</span>
+          <span class="step-go">Open <i data-icon="arrow-right"></i></span>
+        </button>
+        <button class="step-card" data-goto="results">
+          <span class="step-top"><span class="step-circle"><i data-icon="trophy" class="lg"></i></span><span class="step-num">STEP 4</span></span>
+          <strong>Results</strong>
+          <span class="step-desc">See your score and which answers were right or wrong.</span>
+          <span class="step-go">Open <i data-icon="arrow-right"></i></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============ STEP 1: MAKE QUESTIONS (Features 1 & 2) ============ -->
+    <section class="panel" id="tab-maker">
+      <div class="page-head">
+        <div class="page-title">
+          <span class="page-icon"><i data-icon="sparkles"></i></span>
+          <div>
+            <span class="step-label">Step 1 of 4</span>
+            <h2>Make Questions</h2>
+            <p class="muted">Add a lesson, and the system will turn its key terms into quiz questions.</p>
+          </div>
+        </div>
+        <button class="btn ghost" data-goto="bank">Next: My Questions <i data-icon="arrow-right"></i></button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title"><span class="sub-step">A</span> Add your lesson</h3>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt">
+            <span class="drop-icon"><i data-icon="cloud-upload" class="lg"></i></span>
+            <span id="dropText"><strong>Click to upload</strong> or drag a file here<br><span class="small">PDF, Word (.docx), or .txt</span></span>
+          </label>
+          <p class="or">or paste the text</p>
+          <textarea id="lessonText" rows="10" placeholder="Paste your lesson text here..."></textarea>
+          <div class="row between">
+            <span class="muted small" id="lessonStats">0 characters</span>
+            <div class="row">
+              <button class="btn ghost sm" id="sampleBtn"><i data-icon="file-text"></i>Use a sample lesson</button>
+              <button class="btn ghost sm" id="clearLessonBtn"><i data-icon="eraser"></i>Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title"><span class="sub-step">B</span> Make the questions</h3>
+          <div class="field">
+            <label for="genCategory">Category <span class="muted small">(the subject of this lesson)</span></label>
+            <div class="cat-picker">
+              <select id="genCategory"></select>
+              <button type="button" class="btn ghost" id="genNewCatBtn"><i data-icon="folder-plus"></i>New</button>
+            </div>
+            <div class="new-cat hidden" id="genNewCat">
+              <input type="text" id="genNewCatInput" maxlength="40" placeholder="New category, for example Biology">
+              <button type="button" class="btn primary sm" id="genNewCatSave"><i data-icon="check"></i>Add</button>
+              <button type="button" class="btn ghost sm" id="genNewCatCancel">Cancel</button>
+            </div>
+            <p class="error" id="genNewCatError"></p>
+          </div>
+          <div class="form-grid">
+            <label>How many questions?
+              <input type="number" id="genCount" min="1" max="50" value="10">
+            </label>
+            <label>Question type
+              <select id="genType">
+                <option value="mc">Multiple choice</option>
+                <option value="fill">Fill in the blank (type the answer)</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn primary full" id="generateBtn"><i data-icon="sparkles"></i>Generate Questions</button>
+          <p class="muted small hint">Tip: each sentence gives at most one question, so a short lesson may give fewer questions than you ask for.</p>
+          <p class="note hidden" id="genNote"></p>
+          <div id="keywordBox" class="hidden">
+            <h4>Key terms found <span class="muted small">(TF-IDF score)</span></h4>
+            <div class="chips" id="keywordChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="previewCard">
+        <div class="row between">
+          <h3 class="card-title"><span class="sub-step">C</span> Check and save <span class="muted small" id="previewCount"></span></h3>
+          <div class="row">
+            <button class="btn ghost" id="revealAllBtn"><i data-icon="eye"></i>Reveal all</button>
+            <span class="save-target muted small" id="saveTarget"></span>
+            <button class="btn primary" id="saveGeneratedBtn"><i data-icon="device-floppy"></i>Save to My Questions</button>
+          </div>
+        </div>
+        <p class="muted small">Click a blurred word to see the answer. Uncheck any question you don't want to keep.</p>
+        <div id="previewList"></div>
+      </div>
+
+      <div class="card success-card hidden" id="savedCard">
+        <h3>
+          <svg class="draw-check" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12"/><path d="M11.5 17.5l4 4 7-8"/></svg>
+          <span id="savedText"></span>
+        </h3>
+        <p class="muted">What do you want to do next?</p>
+        <div class="row">
+          <button class="btn primary" data-goto="quiz"><i data-icon="player-play"></i>Take a quiz now</button>
+          <button class="btn ghost" data-goto="bank"><i data-icon="books"></i>View My Questions</button>
+          <button class="btn ghost" id="makeMoreBtn"><i data-icon="plus"></i>Make more questions</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STEP 2: MY QUESTIONS (Feature 3) ============ -->
+    <section class="panel" id="tab-bank">
+      <div class="page-head">
+        <div class="page-title">
+          <span class="page-icon"><i data-icon="books"></i></span>
+          <div>
+            <span class="step-label">Step 2 of 4</span>
+            <h2>My Questions</h2>
+            <p class="muted">Your saved questions, grouped by category. The quiz picks its questions from here. They stay saved in this browser.</p>
+          </div>
+        </div>
+        <button class="btn primary" data-goto="quiz">Next: Take Quiz <i data-icon="arrow-right"></i></button>
+      </div>
+
+      <div class="grid-2 bank-grid">
+        <div class="card">
+          <div class="row between">
+            <h3 class="card-title">Saved questions <span class="muted small" id="bankTotal"></span></h3>
+            <div class="row">
+              <button class="btn ghost sm" id="resetDeckBtn"><i data-icon="refresh"></i>Reset to starter questions</button>
+              <button class="btn danger-ghost sm" id="clearBankBtn"><i data-icon="trash"></i>Delete all</button>
+            </div>
+          </div>
+          <div class="cat-chips" id="categoryChips"></div>
+          <div class="search-box">
+            <i data-icon="search"></i>
+            <input type="search" id="bankSearch" placeholder="Search questions...">
+          </div>
+          <div id="bankList"></div>
+        </div>
+
+        <div class="card form-card">
+          <h3 class="card-title" id="formTitle">Add your own question</h3>
+          <form id="questionForm" novalidate>
+            <input type="hidden" id="editId">
+            <label>Question
+              <textarea id="qText" rows="3" placeholder="Type the question. Use _____ (5 underscores) for a blank."></textarea>
+            </label>
+            <div class="field">
+            <label for="qCategory">Category <span class="muted small"></span></label>
+            <div class="cat-picker">
+              <select id="qCategory"></select>
+              <button type="button" class="btn ghost" id="qNewCatBtn"><i data-icon="folder-plus"></i>New</button>
+            </div>
+            <div class="new-cat hidden" id="qNewCat">
+              <input type="text" id="qNewCatInput" maxlength="40" placeholder="New category, for example Biology">
+              <button type="button" class="btn primary sm" id="qNewCatSave"><i data-icon="check"></i>Add</button>
+              <button type="button" class="btn ghost sm" id="qNewCatCancel">Cancel</button>
+            </div>
+            <p class="error" id="qNewCatError"></p>
+          </div>
+            <label>Type
+              <select id="qType">
+                <option value="mc">Multiple choice</option>
+                <option value="fill">Fill in the blank</option>
+              </select>
+            </label>
+            <div id="mcFields">
+              <div class="choice-inputs">
+                <label>Choice A <input type="text" class="qChoice" data-i="0"></label>
+                <label>Choice B <input type="text" class="qChoice" data-i="1"></label>
+                <label>Choice C <input type="text" class="qChoice" data-i="2"></label>
+                <label>Choice D <input type="text" class="qChoice" data-i="3"></label>
+              </div>
+              <label>Correct answer
+                <select id="qCorrect">
+                  <option value="0">A</option><option value="1">B</option>
+                  <option value="2">C</option><option value="3">D</option>
+                </select>
+              </label>
+            </div>
+            <div id="fillFields" class="hidden">
+              <label>Correct answer <input type="text" id="qFillAnswer"></label>
+            </div>
+            <p class="error" id="formError"></p>
+            <div class="row">
+              <button type="submit" class="btn primary" id="saveQuestionBtn"><i data-icon="plus"></i>Add Question</button>
+              <button type="button" class="btn ghost hidden" id="cancelEditBtn"><i data-icon="x"></i>Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STEP 3: TAKE QUIZ (Feature 4) ============ -->
+    <section class="panel" id="tab-quiz">
+      <div class="page-head narrow" id="quizHead">
+        <div class="page-title">
+          <span class="page-icon"><i data-icon="clock"></i></span>
+          <div>
+            <span class="step-label">Step 3 of 4</span>
+            <h2>Take Quiz</h2>
+            <p class="muted">Choose your settings, then answer the questions before the timer runs out.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card narrow empty-state" id="quizEmpty">
+        <span class="empty-icon"><i data-icon="clipboard-list" class="xl"></i></span>
+        <h3>You don't have any questions yet</h3>
+        <p class="muted">Make questions from a lesson first, or reset to the starter questions.</p>
+        <div class="row">
+          <button class="btn primary" data-goto="maker"><i data-icon="sparkles"></i>Make Questions</button>
+          <button class="btn ghost" data-goto="bank"><i data-icon="books"></i>Go to My Questions</button>
+        </div>
+      </div>
+
+      <div class="card narrow" id="quizSetup">
+        <h3 class="card-title"><i data-icon="adjustments-horizontal"></i>Quiz settings</h3>
+        <p class="muted" id="setupInfo"></p>
+        <label for="quizCategory">Category</label>
+        <select id="quizCategory" class="quiz-cat-select"></select>
+        <div class="form-grid">
+          <label>Number of questions
+            <input type="number" id="quizCount" min="1" value="10">
+          </label>
+          <label>Time limit (minutes)
+            <input type="number" id="quizMinutes" min="1" max="120" value="5">
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="quizShuffle" checked> Shuffle the questions</label>
+        <p class="error" id="setupError"></p>
+        <button class="btn primary full lg" id="startQuizBtn"><i data-icon="player-play"></i>Start Quiz</button>
+      </div>
+
+      <div class="narrow hidden" id="quizBox">
+        <div class="quiz-bar">
+          <div class="row between">
+            <strong class="answered-text"><i data-icon="circle-check"></i><span id="quizAnsweredText">Answered 0 of 10</span></strong>
+            <span class="timer" title="Time left"><i data-icon="clock"></i><span id="timer">05:00</span></span>
+          </div>
+          <div class="progress"><div class="progress-bar" id="quizProgressBar"></div></div>
+          <div class="dots" id="quizDots" title="Click a number to jump to that question"></div>
+        </div>
+
+        <div id="quizQuestions"></div>
+
+        <div class="pager">
+          <button class="btn ghost" id="prevBtn"><i data-icon="arrow-left"></i>Previous page</button>
+          <span class="muted" id="pageText">Page 1 of 2</span>
+          <button class="btn primary lg" id="nextBtn">Next page <i data-icon="arrow-right"></i></button>
+        </div>
+
+        <div class="card finish-box hidden" id="finishBox">
+          <h3><i data-icon="target"></i>You reached the last question</h3>
+          <p class="muted" id="finishAnswered"></p>
+          <p class="muted small">Check your answers before you submit. You can still go back to earlier pages.</p>
+          <button class="btn success lg" id="submitQuizBtn"><i data-icon="send"></i>Submit Quiz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STEP 4: RESULTS (Features 5 & 6) ============ -->
+    <section class="panel" id="tab-results">
+      <div class="page-head narrow">
+        <div class="page-title">
+          <span class="page-icon"><i data-icon="trophy"></i></span>
+          <div>
+            <span class="step-label">Step 4 of 4</span>
+            <h2>Results</h2>
+            <p class="muted">Your score from the last quiz, and which answers were right or wrong.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card narrow empty-state" id="noResults">
+        <span class="empty-icon"><i data-icon="chart-bar" class="xl"></i></span>
+        <h3>No results yet</h3>
+        <p class="muted">Take a quiz first. Your score and the answer review will show here.</p>
+        <div class="row">
+          <button class="btn primary" data-goto="quiz"><i data-icon="player-play"></i>Take a quiz</button>
+        </div>
+      </div>
+      <div class="hidden" id="resultsBox">
+        <div class="card narrow score-card" id="scoreCard">
+          <div class="score-ring" id="scoreRing"><span id="scorePercent">0%</span></div>
+          <div>
+            <h3 class="score-title" id="scoreTitle">Score</h3>
+            <p class="score-line" id="scoreLine"></p>
+            <p class="status-text" id="scoreStatus"></p>
+            <p class="muted small" id="scoreMeta"></p>
+            <div class="row">
+              <button class="btn primary" id="retakeBtn"><i data-icon="refresh"></i>Retake Quiz</button>
+              <button class="btn ghost" data-goto="quiz"><i data-icon="adjustments-horizontal"></i>New Quiz Settings</button>
+              <button class="btn ghost" data-goto="maker"><i data-icon="sparkles"></i>Make More Questions</button>
+            </div>
+          </div>
+        </div>
+        <div class="card narrow">
+          <div class="row between">
+            <h3 class="card-title"><i data-icon="list-check"></i>Answer review</h3>
+            <label class="check"><input type="checkbox" id="wrongOnly"> Show wrong answers only</label>
+          </div>
+          <div id="reviewList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <i data-icon="school"></i>
+    <span>Quiz Reviewer &middot; CSCN16C Final Project &middot; Rosales and Arceo</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="confetti-layer" id="confetti" aria-hidden="true"></div>
+
+  <!-- The website's own dialog box -->
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <span class="modal-icon" id="modalIcon"></span>
+      <h3 id="modalTitle"></h3>
+      <p id="modalMessage"></p>
+      <div class="modal-input hidden" id="modalInputWrap">
+        <input type="text" id="modalInput" maxlength="40">
+        <p class="error" id="modalError"></p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modalCancel">Cancel</button>
+        <button class="btn primary" id="modalOk">OK</button>
+      </div>
+    </div>
+  </div>
+  <script src="icons.js"></script>
+  <script src="questionMaker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

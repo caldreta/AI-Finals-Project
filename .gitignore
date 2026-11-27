@@ -1,0 +1,7 @@
+node_modules/
+.env
+.claude/
+.vercel/
+~$*
+# the paper is submitted on MS Teams, not part of the website
+/Rosales_Arceo_FinalProject*

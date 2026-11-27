@@ -1,0 +1,11 @@
+Search Algorithms in Artificial Intelligence
+
+A search algorithm is a step-by-step method that an AI agent uses to find a path from a starting state to a goal state. The set of all possible states is called the state space.
+
+Breadth-first search explores all the nodes at one depth before moving to the next level. Breadth-first search uses a queue and always finds the shortest path when every step has the same cost. Depth-first search goes as deep as possible along one branch before backtracking. Depth-first search uses a stack and needs less memory than breadth-first search.
+
+Uninformed search has no extra knowledge about where the goal is. Informed search uses a heuristic, which is an estimate of how close a state is to the goal. Greedy best-first search always expands the node that the heuristic says is closest to the goal.
+
+The A* algorithm adds the path cost so far to the heuristic estimate. A heuristic is admissible when it never overestimates the real cost to reach the goal. With an admissible heuristic, A* is guaranteed to find the optimal path.
+
+Hill climbing is a local search method that keeps moving to a better neighboring state. Hill climbing can get stuck on a local maximum, which is a peak that is not the highest point overall. Minimax is an adversarial search algorithm used in two-player games such as chess and tic-tac-toe. Alpha-beta pruning speeds up minimax by skipping branches that cannot change the final decision.

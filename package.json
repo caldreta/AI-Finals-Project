@@ -1,0 +1,22 @@
+{
+  "name": "quiz-reviewer",
+  "version": "1.0.0",
+  "description": "Quiz Reviewer website - CSCN16C final project",
+  "main": "server/server.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^4.22.3",
+    "mammoth": "^1.13.0",
+    "multer": "^1.4.5-lts.1",
+    "pdf-parse": "^1.1.1"
+  }
+}
